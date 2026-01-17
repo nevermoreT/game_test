@@ -137,8 +137,14 @@ class GameCenter:
     def _start_game(self, game_name: str, game_class: Type):
         """启动指定游戏"""
         try:
-            # 创建游戏实例
-            self.current_game = game_class(self.screen, self.clock)
+            # 对于卡牌Roguelike游戏，使用更大的屏幕尺寸
+            if game_name == "卡牌Roguelike":
+                from games.card_roguelike import SCREEN_WIDTH, SCREEN_HEIGHT
+                game_screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+                self.current_game = game_class(game_screen, self.clock)
+            else:
+                # 其他游戏使用默认屏幕尺寸
+                self.current_game = game_class(self.screen, self.clock)
             self.state = 'game'
         except Exception as e:
             try:

@@ -7,7 +7,8 @@
 - 🎮 **游戏中心首页**：动态展示所有可用游戏
 - 🔌 **插件式架构**：每个游戏都是独立模块，易于扩展
 - 🎯 **无缝切换**：支持游戏启动、暂停和返回首页
-- 🐍 **内置游戏**：贪吃蛇游戏（Snake）、坦克大战（Tank Battle）
+- 🐍 **内置游戏**：贪吃蛇游戏（Snake）、坦克大战（Tank Battle）、卡牌Roguelike（Card Roguelike）
+- 📖 **详细文档**：查看 [CARD_ROGUELIKE.md](CARD_ROGUELIKE.md) 了解卡牌Roguelike游戏完整说明
 
 ## 项目结构
 
@@ -18,7 +19,8 @@ game_test/
 ├── games/               # 游戏插件目录
 │   ├── __init__.py
 │   ├── snake.py         # 贪吃蛇游戏
-│   └── tank_battle.py    # 坦克大战游戏
+│   ├── tank_battle.py    # 坦克大战游戏
+│   └── card_roguelike.py # 卡牌Roguelike游戏
 ├── requirements.txt     # 依赖包
 ├── requirements-dev.txt # 开发依赖（测试工具等）
 ├── pytest.ini          # pytest 配置
@@ -87,6 +89,19 @@ pytest tests/ -v --cov=. --cov-report=html
 - **生命系统**：玩家有 3 点生命值，被敌人子弹击中会减少生命
 - **重新开始**：游戏结束后按 `R` 键重新开始
 - **返回菜单**：按 `ESC` 键返回游戏中心
+
+### 卡牌Roguelike游戏
+
+- **游戏类型**：回合制卡牌策略 Roguelike
+- **职业选择**：战士、盗贼、法师三种职业
+- **战斗系统**：回合制卡牌战斗，策略性强
+- **地图探索**：随机地图节点，包含战斗、休息、商店、首领
+- **成长系统**：收集卡牌、遗物，升级卡牌
+- **操作说明**：
+  - 鼠标左键：使用卡牌、点击按钮
+  - 空格键：结束回合
+  - ESC键：返回游戏中心
+- **详细文档**：查看 [CARD_ROGUELIKE.md](CARD_ROGUELIKE.md) 获取完整游戏指南
 
 ## 添加新游戏
 
@@ -196,6 +211,7 @@ CI 工作流包括：
 - [x] 插件式游戏系统
 - [x] 贪吃蛇游戏
 - [x] 坦克大战游戏
+- [x] 卡牌Roguelike游戏（基础版本）
 - [x] 单元测试和 CI/CD
 - [ ] 更多游戏（俄罗斯方块、打砖块等）
 - [ ] 游戏存档功能
