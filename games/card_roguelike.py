@@ -351,7 +351,7 @@ class CardRoguelike(BaseGame):
         super().__init__(screen, clock)
         
         # 游戏状态
-        self.state = "menu"  # menu, class_select, map, battle, event, shop, rest
+        self.state = "menu"  # menu, class_select, map, battle, event, shop, rest, deck_view
         self.player = None
         self.current_enemy = None
         self.selected_card = None
@@ -375,12 +375,58 @@ class CardRoguelike(BaseGame):
         self.font_medium = get_chinese_font(24)
         self.font_small = get_chinese_font(18)
         
+        # 加载战斗背景图
+        self.battle_backgrounds = {}
+        self.current_background = None
+        self._load_backgrounds()
+        
         # 初始化菜单
         self._init_menu()
     
     def _init_menu(self):
         """初始化菜单"""
         self.state = "class_select"
+    
+    def _load_backgrounds(self):
+        """加载战斗背景图"""
+        import os
+        background_names = ["dungeon", "void", "ruins", "magical", "forest"]
+        background_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets", "backgrounds")
+        
+        for name in background_names:
+            filepath = os.path.join(background_dir, f"{name}.png")
+            if os.path.exists(filepath):
+                try:
+                    bg = pygame.image.load(filepath).convert()
+                    # 缩放背景图以匹配屏幕尺寸
+                    bg = pygame.transform.scale(bg, (SCREEN_WIDTH, SCREEN_HEIGHT))
+                    self.battle_backgrounds[name] = bg
+                except Exception as e:
+                    print(f"无法加载背景图 {filepath}: {e}")
+        
+        # 如果没有加载到任何背景图，使用默认背景
+        if not self.battle_backgrounds:
+            print("警告: 未找到背景图，将使用默认背景")
+    
+    def _select_battle_background(self, enemy_name: str = None):
+        """根据敌人类型选择战斗背景"""
+        # 根据敌人名称选择背景（可以扩展）
+        background_mapping = {
+            "哥布林": "dungeon",
+            "兽人": "ruins",
+            "骷髅": "void",
+            "法师": "magical",
+            "精英": "ruins",
+            "Boss": "magical",
+        }
+        
+        if enemy_name and enemy_name in background_mapping:
+            bg_name = background_mapping[enemy_name]
+        else:
+            # 随机选择背景
+            bg_name = random.choice(list(self.battle_backgrounds.keys())) if self.battle_backgrounds else None
+        
+        self.current_background = self.battle_backgrounds.get(bg_name) if bg_name else None
     
     def _generate_map(self, floor: int):
         """生成地图"""
@@ -460,6 +506,22 @@ class CardRoguelike(BaseGame):
         )
         position_rect = position_text.get_rect(center=(SCREEN_WIDTH // 2, 85))
         self.screen.blit(position_text, position_rect)
+        
+        # 绘制查看牌库按钮
+        deck_button_width = 150
+        deck_button_height = 40
+        deck_button_x = SCREEN_WIDTH - deck_button_width - 20
+        deck_button_y = SCREEN_HEIGHT - deck_button_height - 20
+        deck_button_rect = pygame.Rect(deck_button_x, deck_button_y, deck_button_width, deck_button_height)
+        
+        # 按钮背景
+        pygame.draw.rect(self.screen, (60, 100, 150), deck_button_rect)
+        pygame.draw.rect(self.screen, COLOR_TEXT, deck_button_rect, 2)
+        
+        # 按钮文字
+        deck_button_text = self.font_small.render("查看牌库 (D)", True, COLOR_TEXT)
+        deck_text_rect = deck_button_text.get_rect(center=deck_button_rect.center)
+        self.screen.blit(deck_button_text, deck_text_rect)
         
         # 绘制节点
         node_y = 150
@@ -773,6 +835,9 @@ class CardRoguelike(BaseGame):
         self.current_enemy.get_intent()
         self.battle_won = False
         self.selected_card = None
+        
+        # 选择战斗背景
+        self._select_battle_background(self.current_enemy.name if self.current_enemy else None)
     
     def _draw_card(self, card: Card, x: int, y: int, selected: bool = False):
         """绘制卡牌"""
@@ -833,7 +898,11 @@ class CardRoguelike(BaseGame):
     
     def _draw_battle(self):
         """绘制战斗界面"""
-        self.screen.fill(COLOR_BACKGROUND)
+        # 绘制背景图或默认背景
+        if self.current_background:
+            self.screen.blit(self.current_background, (0, 0))
+        else:
+            self.screen.fill(COLOR_BACKGROUND)
         
         if not self.player or not self.current_enemy:
             return
@@ -953,6 +1022,22 @@ class CardRoguelike(BaseGame):
             hint_text = self.font_small.render("能量已耗尽，点击按钮或按空格结束回合", True, (255, 200, 50))
             hint_rect = hint_text.get_rect(center=(SCREEN_WIDTH // 2, button_y - 30))
             self.screen.blit(hint_text, hint_rect)
+        
+        # 绘制查看牌库按钮（在左上角）
+        deck_button_width = 150
+        deck_button_height = 40
+        deck_button_x = 10
+        deck_button_y = 10
+        deck_button_rect = pygame.Rect(deck_button_x, deck_button_y, deck_button_width, deck_button_height)
+        
+        # 按钮背景
+        pygame.draw.rect(self.screen, (60, 100, 150), deck_button_rect)
+        pygame.draw.rect(self.screen, COLOR_TEXT, deck_button_rect, 2)
+        
+        # 按钮文字
+        deck_button_text = self.font_small.render("查看牌库 (D)", True, COLOR_TEXT)
+        deck_text_rect = deck_button_text.get_rect(center=deck_button_rect.center)
+        self.screen.blit(deck_button_text, deck_text_rect)
     
     def _draw_class_select(self):
         """绘制职业选择界面"""
@@ -1204,6 +1289,202 @@ class CardRoguelike(BaseGame):
                     self.state = "map"
                     break
     
+    def _draw_deck_view(self):
+        """绘制牌库查看界面"""
+        self.screen.fill(COLOR_BACKGROUND)
+        
+        if not self.player:
+            return
+        
+        # 标题
+        title_text = self.font_large.render("牌库查看", True, COLOR_TEXT)
+        title_rect = title_text.get_rect(center=(SCREEN_WIDTH // 2, 30))
+        self.screen.blit(title_text, title_rect)
+        
+        # 收集所有卡牌（从牌库、手牌、弃牌堆、消耗堆）
+        all_cards = []
+        all_cards.extend(self.player.deck)
+        all_cards.extend(self.player.hand)
+        all_cards.extend(self.player.discard_pile)
+        all_cards.extend(self.player.exhaust_pile)
+        
+        # 统计各类型卡牌数量
+        card_stats = {
+            "攻击": 0,
+            "技能": 0,
+            "能力": 0,
+            "诅咒": 0
+        }
+        
+        for card in all_cards:
+            card_type_name = card.type.value
+            card_stats[card_type_name] = card_stats.get(card_type_name, 0) + 1
+        
+        # 显示统计信息
+        stats_y = 70
+        stats_text = self.font_medium.render(
+            f"总卡牌数: {len(all_cards)} | "
+            f"攻击: {card_stats['攻击']} | "
+            f"技能: {card_stats['技能']} | "
+            f"能力: {card_stats['能力']} | "
+            f"诅咒: {card_stats['诅咒']}",
+            True, COLOR_TEXT
+        )
+        stats_rect = stats_text.get_rect(center=(SCREEN_WIDTH // 2, stats_y))
+        self.screen.blit(stats_text, stats_rect)
+        
+        # 显示各堆的卡牌数量
+        pile_info_y = stats_y + 35
+        pile_text = self.font_small.render(
+            f"牌库: {len(self.player.deck)} | "
+            f"手牌: {len(self.player.hand)} | "
+            f"弃牌堆: {len(self.player.discard_pile)} | "
+            f"消耗堆: {len(self.player.exhaust_pile)}",
+            True, (200, 200, 200)
+        )
+        pile_rect = pile_text.get_rect(center=(SCREEN_WIDTH // 2, pile_info_y))
+        self.screen.blit(pile_text, pile_rect)
+        
+        # 按类型分类显示卡牌
+        card_types = [
+            ("攻击", CardType.ATTACK, COLOR_CARD_ATTACK),
+            ("技能", CardType.SKILL, COLOR_CARD_SKILL),
+            ("能力", CardType.POWER, COLOR_CARD_POWER),
+            ("诅咒", CardType.CURSE, COLOR_CARD_CURSE)
+        ]
+        
+        start_y = pile_info_y + 50
+        card_start_x = 50
+        cards_per_row = 8
+        card_spacing_x = (SCREEN_WIDTH - card_start_x * 2) // cards_per_row
+        
+        current_y = start_y
+        
+        for type_name, card_type, type_color in card_types:
+            # 筛选该类型的卡牌
+            type_cards = [card for card in all_cards if card.type == card_type]
+            
+            if not type_cards:
+                continue
+            
+            # 类型标题
+            type_title = self.font_medium.render(f"{type_name} ({len(type_cards)})", True, type_color)
+            self.screen.blit(type_title, (card_start_x, current_y))
+            current_y += 35
+            
+            # 显示该类型的卡牌（按名称排序，相同卡牌合并显示数量）
+            card_dict = {}
+            for card in type_cards:
+                card_key = card.name
+                if card_key not in card_dict:
+                    card_dict[card_key] = {
+                        "card": card,
+                        "count": 0,
+                        "upgraded_count": 0
+                    }
+                if card.upgraded:
+                    card_dict[card_key]["upgraded_count"] += 1
+                else:
+                    card_dict[card_key]["count"] += 1
+            
+            # 绘制卡牌（缩小版）
+            card_display_width = min(card_spacing_x - 10, 100)
+            card_display_height = int(card_display_width * 1.33)  # 保持比例
+            
+            row = 0
+            col = 0
+            
+            for card_name, card_info in sorted(card_dict.items()):
+                total_count = card_info["count"] + card_info["upgraded_count"]
+                card = card_info["card"]
+                
+                x = card_start_x + col * card_spacing_x
+                y = current_y + row * (card_display_height + 10)
+                
+                # 如果超出屏幕，换行
+                if y + card_display_height > SCREEN_HEIGHT - 80:
+                    row += 1
+                    col = 0
+                    y = current_y + row * (card_display_height + 10)
+                    if row * (card_display_height + 10) > SCREEN_HEIGHT - 200:
+                        break  # 超出屏幕，停止绘制
+                
+                # 绘制卡牌背景
+                card_rect = pygame.Rect(x, y, card_display_width, card_display_height)
+                pygame.draw.rect(self.screen, type_color, card_rect)
+                pygame.draw.rect(self.screen, COLOR_TEXT, card_rect, 2)
+                
+                # 卡牌名称（缩小字体）
+                name_font = get_chinese_font(12)
+                name_text = name_font.render(card_name[:6], True, COLOR_TEXT)  # 限制长度
+                name_rect = name_text.get_rect(center=(x + card_display_width // 2, y + 15))
+                self.screen.blit(name_text, name_rect)
+                
+                # 能量消耗
+                cost_font = get_chinese_font(14)
+                cost_text = cost_font.render(str(card.cost), True, COLOR_TEXT)
+                cost_rect = cost_text.get_rect(topleft=(x + 5, y + 5))
+                self.screen.blit(cost_text, cost_rect)
+                
+                # 数量标识
+                count_font = get_chinese_font(12)
+                if card_info["upgraded_count"] > 0:
+                    count_str = f"{total_count}(+{card_info['upgraded_count']})"
+                else:
+                    count_str = str(total_count) if total_count > 1 else ""
+                
+                if count_str:
+                    count_text = count_font.render(count_str, True, (255, 255, 0))
+                    count_rect = count_text.get_rect(bottomright=(x + card_display_width - 5, y + card_display_height - 5))
+                    self.screen.blit(count_text, count_rect)
+                
+                # 升级标识
+                if card_info["upgraded_count"] > 0:
+                    upgrade_text = count_font.render("+", True, (255, 200, 0))
+                    upgrade_rect = upgrade_text.get_rect(topright=(x + card_display_width - 5, y + 5))
+                    self.screen.blit(upgrade_text, upgrade_rect)
+                
+                col += 1
+                if col >= cards_per_row:
+                    col = 0
+                    row += 1
+            
+            current_y += (row + 1) * (card_display_height + 10) + 20
+        
+        # 返回按钮
+        back_button_text = self.font_medium.render("返回 (ESC)", True, COLOR_TEXT)
+        back_button_rect = back_button_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 30))
+        button_bg = pygame.Rect(
+            back_button_rect.x - 10, 
+            back_button_rect.y - 5, 
+            back_button_rect.width + 20, 
+            back_button_rect.height + 10
+        )
+        pygame.draw.rect(self.screen, (50, 50, 50), button_bg)
+        pygame.draw.rect(self.screen, COLOR_TEXT, button_bg, 2)
+        self.screen.blit(back_button_text, back_button_rect)
+    
+    def _handle_deck_click(self, pos):
+        """处理牌库查看界面点击"""
+        x, y = pos
+        
+        # 检查返回按钮
+        back_button_text = self.font_medium.render("返回 (ESC)", True, COLOR_TEXT)
+        back_button_rect = back_button_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 30))
+        button_bg = pygame.Rect(
+            back_button_rect.x - 10, 
+            back_button_rect.y - 5, 
+            back_button_rect.width + 20, 
+            back_button_rect.height + 10
+        )
+        
+        if button_bg.collidepoint(x, y):
+            # 返回到之前的状态（地图或战斗）
+            if hasattr(self, '_previous_state'):
+                self.state = self._previous_state
+            else:
+                self.state = "map"
+    
     def _draw_game_over(self):
         """绘制游戏结束界面"""
         self.screen.fill(COLOR_BACKGROUND)
@@ -1233,11 +1514,22 @@ class CardRoguelike(BaseGame):
                         elif self.state == "shop":
                             # 商店界面按ESC离开，返回地图
                             self.state = "map"
+                        elif self.state == "deck_view":
+                            # 牌库查看界面按ESC返回
+                            if hasattr(self, '_previous_state'):
+                                self.state = self._previous_state
+                            else:
+                                self.state = "map"
                         else:
                             return 'quit'
                     elif event.key == pygame.K_SPACE and self.state == "battle":
                         # 空格键结束回合
                         self._handle_battle_input()
+                    elif event.key == pygame.K_d and self.player:
+                        # 按D键打开牌库查看（在地图或战斗界面）
+                        if self.state in ["map", "battle"]:
+                            self._previous_state = self.state
+                            self.state = "deck_view"
                 elif event.type == pygame.MOUSEBUTTONDOWN:
                     if event.button == 1:  # 左键
                         if self.state == "class_select":
@@ -1261,13 +1553,26 @@ class CardRoguelike(BaseGame):
                                         self._enter_node(i)
                                     break
                         elif self.state == "battle":
-                            self._handle_battle_click(event.pos)
+                            # 先检查是否点击了查看牌库按钮
+                            deck_button_width = 150
+                            deck_button_height = 40
+                            deck_button_x = 10
+                            deck_button_y = 10
+                            deck_button_rect = pygame.Rect(deck_button_x, deck_button_y, deck_button_width, deck_button_height)
+                            
+                            if deck_button_rect.collidepoint(event.pos) and self.player:
+                                self._previous_state = "battle"
+                                self.state = "deck_view"
+                            else:
+                                self._handle_battle_click(event.pos)
                         elif self.state == "battle_reward":
                             self._handle_reward_click(event.pos)
                         elif self.state == "rest":
                             self._handle_rest_click(event.pos)
                         elif self.state == "shop":
                             self._handle_shop_click(event.pos)
+                        elif self.state == "deck_view":
+                            self._handle_deck_click(event.pos)
                         elif self.state == "game_over":
                             # 点击任意位置返回菜单
                             self.state = "class_select"
@@ -1287,6 +1592,8 @@ class CardRoguelike(BaseGame):
                 self._draw_rest()
             elif self.state == "shop":
                 self._draw_shop()
+            elif self.state == "deck_view":
+                self._draw_deck_view()
             elif self.state == "game_over":
                 self._draw_game_over()
             

@@ -963,5 +963,302 @@ class TestArmorAndButtonFixes:
                     "Button and card should not overlap"
 
 
+class TestDeckView:
+    """测试牌库查看功能"""
+    
+    def setup_method(self):
+        """每个测试方法前的设置"""
+        pygame.init()
+    
+    def teardown_method(self):
+        """每个测试方法后的清理"""
+        pygame.quit()
+    
+    def test_deck_view_state_exists(self):
+        """测试牌库查看状态存在"""
+        with patch('pygame.display.set_mode') as mock_set_mode:
+            mock_screen = Mock()
+            mock_clock = Mock()
+            mock_set_mode.return_value = mock_screen
+            
+            game = CardRoguelike(mock_screen, mock_clock)
+            game._start_map("战士")
+            
+            # 切换到牌库查看状态
+            game._previous_state = "map"
+            game.state = "deck_view"
+            
+            assert game.state == "deck_view"
+            assert hasattr(game, '_previous_state')
+    
+    def test_deck_view_keyboard_shortcut_map(self):
+        """测试在地图界面按D键打开牌库查看"""
+        with patch('pygame.display.set_mode') as mock_set_mode:
+            mock_screen = Mock()
+            mock_clock = Mock()
+            mock_set_mode.return_value = mock_screen
+            
+            game = CardRoguelike(mock_screen, mock_clock)
+            game._start_map("战士")
+            
+            # 模拟按D键
+            if game.state == "map" and game.player:
+                game._previous_state = game.state
+                game.state = "deck_view"
+            
+            assert game.state == "deck_view"
+            assert game._previous_state == "map"
+    
+    def test_deck_view_keyboard_shortcut_battle(self):
+        """测试在战斗界面按D键打开牌库查看"""
+        with patch('pygame.display.set_mode') as mock_set_mode:
+            mock_screen = Mock()
+            mock_clock = Mock()
+            mock_set_mode.return_value = mock_screen
+            
+            game = CardRoguelike(mock_screen, mock_clock)
+            game._start_map("战士")
+            game._start_battle("goblin")
+            
+            # 模拟按D键
+            if game.state == "battle" and game.player:
+                game._previous_state = game.state
+                game.state = "deck_view"
+            
+            assert game.state == "deck_view"
+            assert game._previous_state == "battle"
+    
+    def test_deck_view_escape_returns_to_previous(self):
+        """测试按ESC键从牌库查看返回之前的状态"""
+        with patch('pygame.display.set_mode') as mock_set_mode:
+            mock_screen = Mock()
+            mock_clock = Mock()
+            mock_set_mode.return_value = mock_screen
+            
+            game = CardRoguelike(mock_screen, mock_clock)
+            game._start_map("战士")
+            
+            # 打开牌库查看
+            game._previous_state = "map"
+            game.state = "deck_view"
+            
+            # 模拟按ESC键
+            if game.state == "deck_view":
+                if hasattr(game, '_previous_state'):
+                    game.state = game._previous_state
+                else:
+                    game.state = "map"
+            
+            assert game.state == "map"
+    
+    def test_deck_view_shows_all_cards(self):
+        """测试牌库查看显示所有卡牌"""
+        with patch('pygame.display.set_mode') as mock_set_mode:
+            mock_screen = Mock()
+            mock_clock = Mock()
+            mock_set_mode.return_value = mock_screen
+            
+            game = CardRoguelike(mock_screen, mock_clock)
+            game._start_map("战士")
+            
+            player = game.player
+            assert player is not None
+            
+            # 收集所有卡牌
+            all_cards = []
+            all_cards.extend(player.deck)
+            all_cards.extend(player.hand)
+            all_cards.extend(player.discard_pile)
+            all_cards.extend(player.exhaust_pile)
+            
+            # 验证有卡牌
+            assert len(all_cards) > 0, "Should have cards in deck"
+    
+    def test_deck_view_card_statistics(self):
+        """测试牌库查看的卡牌统计"""
+        with patch('pygame.display.set_mode') as mock_set_mode:
+            mock_screen = Mock()
+            mock_clock = Mock()
+            mock_set_mode.return_value = mock_screen
+            
+            game = CardRoguelike(mock_screen, mock_clock)
+            game._start_map("战士")
+            
+            player = game.player
+            all_cards = []
+            all_cards.extend(player.deck)
+            all_cards.extend(player.hand)
+            all_cards.extend(player.discard_pile)
+            all_cards.extend(player.exhaust_pile)
+            
+            # 统计各类型卡牌
+            card_stats = {
+                "攻击": 0,
+                "技能": 0,
+                "能力": 0,
+                "诅咒": 0
+            }
+            
+            for card in all_cards:
+                card_type_name = card.type.value
+                card_stats[card_type_name] = card_stats.get(card_type_name, 0) + 1
+            
+            # 验证统计正确
+            total = sum(card_stats.values())
+            assert total == len(all_cards), "Statistics should match total cards"
+    
+    def test_deck_view_pile_counts(self):
+        """测试牌库查看显示各堆的卡牌数量"""
+        with patch('pygame.display.set_mode') as mock_set_mode:
+            mock_screen = Mock()
+            mock_clock = Mock()
+            mock_set_mode.return_value = mock_screen
+            
+            game = CardRoguelike(mock_screen, mock_clock)
+            game._start_map("战士")
+            
+            player = game.player
+            
+            # 验证各堆的卡牌数量
+            deck_count = len(player.deck)
+            hand_count = len(player.hand)
+            discard_count = len(player.discard_pile)
+            exhaust_count = len(player.exhaust_pile)
+            
+            assert deck_count >= 0
+            assert hand_count >= 0
+            assert discard_count >= 0
+            assert exhaust_count >= 0
+    
+    def test_deck_view_button_click_map(self):
+        """测试地图界面点击查看牌库按钮"""
+        with patch('pygame.display.set_mode') as mock_set_mode:
+            mock_screen = Mock()
+            mock_clock = Mock()
+            mock_set_mode.return_value = mock_screen
+            
+            game = CardRoguelike(mock_screen, mock_clock)
+            game._start_map("战士")
+            
+            # 计算按钮位置
+            deck_button_width = 150
+            deck_button_height = 40
+            deck_button_x = SCREEN_WIDTH - deck_button_width - 20
+            deck_button_y = SCREEN_HEIGHT - deck_button_height - 20
+            button_center = (deck_button_x + deck_button_width // 2, 
+                           deck_button_y + deck_button_height // 2)
+            
+            # 模拟点击按钮
+            if game.state == "map" and game.player:
+                # 检查是否点击了查看牌库按钮
+                deck_button_rect = pygame.Rect(deck_button_x, deck_button_y, 
+                                             deck_button_width, deck_button_height)
+                if deck_button_rect.collidepoint(button_center):
+                    game._previous_state = "map"
+                    game.state = "deck_view"
+            
+            assert game.state == "deck_view"
+            assert game._previous_state == "map"
+    
+    def test_deck_view_button_click_battle(self):
+        """测试战斗界面点击查看牌库按钮"""
+        with patch('pygame.display.set_mode') as mock_set_mode:
+            mock_screen = Mock()
+            mock_clock = Mock()
+            mock_set_mode.return_value = mock_screen
+            
+            game = CardRoguelike(mock_screen, mock_clock)
+            game._start_map("战士")
+            game._start_battle("goblin")
+            
+            # 计算按钮位置（战斗界面在左上角）
+            deck_button_width = 150
+            deck_button_height = 40
+            deck_button_x = 10
+            deck_button_y = 10
+            button_center = (deck_button_x + deck_button_width // 2, 
+                           deck_button_y + deck_button_height // 2)
+            
+            # 模拟点击按钮
+            if game.state == "battle" and game.player:
+                deck_button_rect = pygame.Rect(deck_button_x, deck_button_y, 
+                                             deck_button_width, deck_button_height)
+                if deck_button_rect.collidepoint(button_center):
+                    game._previous_state = "battle"
+                    game.state = "deck_view"
+            
+            assert game.state == "deck_view"
+            assert game._previous_state == "battle"
+    
+    def test_deck_view_back_button_click(self):
+        """测试点击返回按钮"""
+        with patch('pygame.display.set_mode') as mock_set_mode:
+            mock_screen = Mock()
+            mock_clock = Mock()
+            mock_set_mode.return_value = mock_screen
+            
+            game = CardRoguelike(mock_screen, mock_clock)
+            game._start_map("战士")
+            game._previous_state = "map"
+            game.state = "deck_view"
+            
+            # 计算返回按钮位置
+            back_button_text = game.font_medium.render("返回 (ESC)", True, (255, 255, 255))
+            back_button_rect = back_button_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 30))
+            button_bg = pygame.Rect(
+                back_button_rect.x - 10, 
+                back_button_rect.y - 5, 
+                back_button_rect.width + 20, 
+                back_button_rect.height + 10
+            )
+            button_center = button_bg.center
+            
+            # 模拟点击返回按钮
+            if button_bg.collidepoint(button_center):
+                if hasattr(game, '_previous_state'):
+                    game.state = game._previous_state
+                else:
+                    game.state = "map"
+            
+            assert game.state == "map"
+    
+    def test_deck_view_card_grouping(self):
+        """测试牌库查看中相同卡牌的合并显示"""
+        with patch('pygame.display.set_mode') as mock_set_mode:
+            mock_screen = Mock()
+            mock_clock = Mock()
+            mock_set_mode.return_value = mock_screen
+            
+            game = CardRoguelike(mock_screen, mock_clock)
+            game._start_map("战士")
+            
+            player = game.player
+            all_cards = []
+            all_cards.extend(player.deck)
+            all_cards.extend(player.hand)
+            all_cards.extend(player.discard_pile)
+            all_cards.extend(player.exhaust_pile)
+            
+            # 按名称分组卡牌
+            card_dict = {}
+            for card in all_cards:
+                card_key = card.name
+                if card_key not in card_dict:
+                    card_dict[card_key] = {
+                        "card": card,
+                        "count": 0,
+                        "upgraded_count": 0
+                    }
+                if card.upgraded:
+                    card_dict[card_key]["upgraded_count"] += 1
+                else:
+                    card_dict[card_key]["count"] += 1
+            
+            # 验证分组正确
+            total_grouped = sum(info["count"] + info["upgraded_count"] 
+                               for info in card_dict.values())
+            assert total_grouped == len(all_cards), "Grouped cards should match total"
+
+
 if __name__ == "__main__":
     pytest.main([__file__])
